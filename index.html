@@ -60,6 +60,16 @@ input:disabled{opacity:.4;cursor:not-allowed}
 .hint{font-size:11px;color:var(--muted);margin-top:3px}
 .readonly{font-family:ui-monospace,monospace}
 .gen-edited{border-color:var(--warn)!important}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.modal-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:720px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);border-radius:12px 12px 0 0}
+.modal-body{padding:16px 20px 24px}
+.modal-body h3{margin:18px 0 6px;font-size:15px;color:var(--accent)}
+.modal-body h3:first-child{margin-top:0}
+.modal-body p{margin:6px 0;font-size:13px;line-height:1.5}
+.modal-body ul,.modal-body ol{margin:6px 0;padding-left:22px;font-size:13px;line-height:1.5}
+.modal-body li{margin:4px 0}
+.modal-body code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
 button{cursor:pointer;border:none;border-radius:7px;font-size:14px;font-weight:600;padding:10px 16px}
 .btn-primary{background:var(--accent);color:#fff}
 .btn-primary:hover{background:var(--accent2)}
@@ -106,8 +116,55 @@ small.mono{font-family:ui-monospace,monospace;color:var(--muted)}
   <span class="sub" id="hdrFirma">ONPCSB · schimb valutar</span>
   <span class="sub" style="margin-left:auto" id="nomenStatus">se încarcă…</span>
   <span class="sub" id="bnrStatus"><span class="dot y"></span> curs BNR: neinițializat</span>
+  <button class="btn-ghost btn-sm" id="btnHelp" title="Ghid de completare" style="padding:6px 12px;white-space:nowrap">? Ajutor</button>
   <button class="btn-ghost btn-sm" id="btnTheme" title="Comută între temă închisă și deschisă" style="padding:6px 12px;white-space:nowrap">Temă: <span id="themeLabel">închisă</span></button>
 </header>
+
+<!-- MODAL AJUTOR -->
+<div id="helpOverlay" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 style="margin:0">Ghid de completare</h2>
+      <button class="btn-ghost btn-sm" id="btnHelpClose" title="Închide" style="padding:4px 10px">✕</button>
+    </div>
+    <div class="modal-body">
+      <h3>Prima dată: setările firmei</h3>
+      <p>În cardul <b>Setări firmă</b> (sus) completezi datele firmei o singură dată:</p>
+      <ul>
+        <li><b>Denumire firmă</b> — apare doar în antet și în numele fișierului; NU intră în raport.</li>
+        <li><b>Cod entitate (XXXX)</b> — codul firmei pe platforma ONPCSB. Acesta intră în raport.</li>
+        <li>Apasă <b>💾 Salvează setări</b> — se descarcă pe calculator un fișier <code>settings_&lt;cod&gt;.json</code>.</li>
+      </ul>
+      <p>Data viitoare apasă <b>📂 Încarcă setări</b>, alegi acel fișier, și firma + codul (plus baza de clienți) se completează singure.</p>
+
+      <h3>Completarea unei tranzacții</h3>
+      <ol>
+        <li><b>Data raport</b> — data depunerii (se pune automat ziua curentă).</li>
+        <li><b>Punct de lucru, închidere, bon</b> — din ele se construiesc automat codurile tranzacției.</li>
+        <li><b>Datele clientului</b> — nume, CNP (sau data nașterii dacă nu are CNP), act, cetățenie, țară, adresă. CNP-ul se validează automat.</li>
+        <li><b>Tranzacția</b> — valuta și suma; apasă <b>Calculează EUR</b> pentru echivalentul după cursul BNR.</li>
+        <li>Apasă <b>Salvează tranzacția</b> — intră în lista din capul paginii.</li>
+      </ol>
+      <p>Ajutoare:</p>
+      <ul>
+        <li><b>Beneficiar real</b> — dacă cel de la ghișeu nu e beneficiarul real, debifezi „Clientul este beneficiarul real al fondurilor” și se deschide secțiunea pentru ambele persoane (identificare obligatorie, Ordin 191/2023 și art. 11 L. 129/2019).</li>
+        <li><b>Tranzacții legate</b> — bifezi „Tranzacție legată de precedenta (același client)” ca să copiezi clientul anterior și să legi operațiunile.</li>
+      </ul>
+
+      <h3>Codurile generate</h3>
+      <p>Câmpurile <b>cod_tr</b> și <b>cont_tit</b> se completează singure. Le poți edita manual (chenarul devine galben și nu mai sunt suprascrise). Butonul <b>↺ auto</b> le readuce la generarea automată.</p>
+
+      <h3>Baza de clienți</h3>
+      <p>Clienții raportați se păstrează în <code>settings.json</code>. Când ai setări active, în câmpul <b>Nume</b> cauți un client introdus anterior — apare o listă cu nume și CNP, iar la alegere se completează tot formularul lui.</p>
+
+      <h3>Generarea fișierului XLSX</h3>
+      <p>Apasă <b>Descarcă XLSX</b>. Se descarcă fișierul <code>RTN_&lt;data&gt;_&lt;cod&gt;.xlsx</code>, pe care îl încarci pe platforma ONPCSB. Dacă ai setări active, se descarcă automat și un <code>settings.json</code> actualizat cu clienții din raport.</p>
+
+      <h3>Confidențialitate — important</h3>
+      <p>Fișierul <code>settings.json</code> conține CNP-uri și date de clienți. <b>Nu îl urca pe internet</b> — ține-l local, pe calculatorul tău. Aplicația rulează 100% în browser și nu trimite date nicăieri.</p>
+    </div>
+  </div>
+</div>
 
 <div class="wrap">
   <!-- SETĂRI FIRMĂ (încarcă / salvează settings.json) -->
@@ -196,11 +253,12 @@ small.mono{font-family:ui-monospace,monospace;color:var(--muted)}
 
       <!-- identificare tranzactie -->
       <div class="row c4">
-        <div class="field"><label>Punct lucru (AAA) <span class="req">*</span></label>
+        <div class="field"><label>Punct lucru <span class="req">*</span></label>
           <input id="fPunct" type="number" placeholder="5"></div>
-        <div class="field"><label>Închidere fiscală (BBBB) <span class="req">*</span></label>
-          <input id="fInch" type="number" placeholder="783"></div>
-        <div class="field"><label>Bon fiscal (CCC) <span class="req">*</span></label>
+        <div class="field"><label>Închidere fiscală</label>
+          <input id="fInch" type="number" placeholder="783">
+          <div class="hint">pentru evidența ta; nu intră în cod</div></div>
+        <div class="field"><label>Bon fiscal <span class="req">*</span></label>
           <input id="fBon" type="number" placeholder="28"></div>
         <div class="field"><label>Data operațiunii <span class="req">*</span></label>
           <input id="fDataOp" placeholder="zz/ll/aaaa"></div>
@@ -213,6 +271,7 @@ small.mono{font-family:ui-monospace,monospace;color:var(--muted)}
         </label>
         <input id="fCodTr" class="readonly" placeholder="cod_tr" title="Generat automat; poți edita manual. Butonul ↺ auto revine la generare automată.">
         <input id="fContTit" class="readonly" style="margin-top:6px" placeholder="cont_tit" title="Generat automat; poți edita manual. Butonul ↺ auto revine la generare automată.">
+        <div class="hint">cod_tr: cod entitate _ data(ZZLLAA) + punct(PPP) + bon(BBB)</div>
       </div>
 
       <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
@@ -227,7 +286,7 @@ small.mono{font-family:ui-monospace,monospace;color:var(--muted)}
 
       <div class="row c2">
         <div class="field" id="wrapCnp"><label>CNP <span class="hint" style="display:inline">(român sau rezident străin)</span></label>
-          <input id="fCod" placeholder="1900101510014">
+          <input id="fCod" placeholder="1900101510014" inputmode="numeric" pattern="[0-9]*" maxlength="13">
           <div class="hint" id="cnpStatus"></div></div>
         <div class="field" id="wrapDataN"><label>Data nașterii <span class="hint" style="display:inline">(dacă nu are CNP)</span></label>
           <input id="fDataN" placeholder="zz/ll/aaaa"></div>
@@ -288,7 +347,7 @@ small.mono{font-family:ui-monospace,monospace;color:var(--muted)}
         </div>
         <div class="row c2">
           <div class="field"><label>CNP</label>
-            <input id="bCod" placeholder="2850615400216">
+            <input id="bCod" placeholder="2850615400216" inputmode="numeric" pattern="[0-9]*" maxlength="13">
             <div class="hint" id="bCnpStatus"></div></div>
           <div class="field"><label>Data nașterii <span class="hint" style="display:inline">(dacă nu are CNP)</span></label>
             <input id="bDataN" placeholder="zz/ll/aaaa"></div>
@@ -688,6 +747,8 @@ const CNP={
   }
 };
 function dateDot(s){return normDate(s).replace(/\//g,'.');}
+/* ZZLLAA din data zz/ll/aaaa (an pe 2 cifre) pentru cod_tr */
+function dateZZLLAA(s){ const n=normDate(s); const m=n.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? (m[1]+m[2]+m[3].slice(2)) : ''; }
 
 /* mască dată: pe măsură ce scrii cifre, inserează automat / la pozițiile corecte → zz/ll/aaaa */
 function attachDateMask(id){
@@ -900,8 +961,10 @@ function setupAC(txtId,hidId,listId,data){
 const CODE_EDITED={fCodTr:false, fContTit:false};
 function genCodes(){
   const ent=$('cfgEnt').value.trim(),punct=$('fPunct').value.trim(),inch=$('fInch').value.trim(),bon=$('fBon').value.trim(),dataOp=$('fDataOp').value.trim();
-  if(!CODE_EDITED.fCodTr)
-    $('fCodTr').value=(ent&&punct&&inch&&bon)?`${ent}_${pad(punct,3)}${pad(inch,4)}${pad(bon,3)}`:'';
+  if(!CODE_EDITED.fCodTr){
+    const zllaa=dateZZLLAA(dataOp);
+    $('fCodTr').value=(ent&&zllaa&&punct&&bon)?`${ent}_${zllaa}${pad(punct,3)}${pad(bon,3)}`:'';
+  }
   if(!CODE_EDITED.fContTit)
     $('fContTit').value=(bon&&dataOp)?`${String(bon).replace(/\D/g,'')}/${dateDot(dataOp)}`:'';
 }
@@ -1048,7 +1111,7 @@ function validate(r){
   if(!r.cod_c && !r.data_n_c) e.push('CNP sau data nașterii');   // cel puțin unul
   if(!r.cet_c)e.push('cetățenie');
   if(!r.tara_c)e.push('țară');
-  if(!r.cod_tr)e.push('cod tranzacție (punct/închidere/bon)');
+  if(!r.cod_tr)e.push('cod tranzacție (punct/dată/bon)');
   if(!r.data_op)e.push('data operațiunii');
   if(!r.cod_valuta)e.push('valută');
   if(!r.suma_op)e.push('sumă depusă'); if(!r.euro)e.push('euro');
@@ -1112,7 +1175,8 @@ function editRow(i){
   $('cfgDataRap').value=r.data_rap||''; if(r.cod_ent)$('cfgEnt').value=r.cod_ent;
   // identificare tranzacție — reconstruiesc din cod_tr (ent_AAABBBBCCC) și cont_tit
   $('fPunct').value=r.cod_suc||'';
-  if(r.cod_tr){ const m=r.cod_tr.match(/_(\d{3})(\d{4})(\d{3})$/); if(m){ $('fInch').value=parseInt(m[2]); $('fBon').value=parseInt(m[3]); } }
+  // reconstruiesc bonul din noul cod_tr (ent_ZZLLAA PPP BBB); închiderea nu mai e în cod
+  if(r.cod_tr){ const m=r.cod_tr.match(/_\d{6}(\d{3})(\d{3})$/); if(m){ $('fBon').value=parseInt(m[2]); } }
   $('fDataOp').value=r.data_op||'';
   genCodes();
   // păstrează codurile exact cum au fost salvate (chiar dacă au fost editate manual)
@@ -1295,6 +1359,13 @@ function init(){
   $('btnReset').addEventListener('click',()=>{if(confirm('Ștergi toate tranzacțiile?')){state.rows=[];renderTable();}});
 
   // temă dark/light
+  // modal ajutor
+  const helpOv=$('helpOverlay');
+  $('btnHelp').addEventListener('click',()=>{ helpOv.style.display='flex'; });
+  $('btnHelpClose').addEventListener('click',()=>{ helpOv.style.display='none'; });
+  helpOv.addEventListener('click',e=>{ if(e.target===helpOv) helpOv.style.display='none'; });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && helpOv.style.display==='flex') helpOv.style.display='none'; });
+
   $('btnTheme').addEventListener('click',()=>{
     const light=document.documentElement.classList.toggle('light');
     $('themeLabel').textContent=light?'deschisă':'închisă';
